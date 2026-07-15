@@ -5,8 +5,12 @@ The native companion app for [Storefront Copilot](https://github.com/PerfectoCay
 Built with **React Native + Expo (SDK 57)** and TypeScript by [Perfecto II Cayabyab](https://perfectocayabyab.com/), completing an ecosystem that spans web SaaS ([Storefront Copilot](https://github.com/PerfectoCayabyab/storefront-copilot)), Shopify ([ShopPilot](https://github.com/PerfectoCayabyab/shoppilot)), WordPress ([DraftPilot](https://github.com/PerfectoCayabyab/draftpilot-for-woocommerce)), and mobile.
 
 <p align="center">
-  <img src=".github/screenshots/login.png" width="300" alt="Login screen" />
+  <img src=".github/screenshots/overview.png" width="230" alt="Revenue overview" />
+  <img src=".github/screenshots/products.png" width="230" alt="Products with quick-edit" />
+  <img src=".github/screenshots/orders.png" width="230" alt="Orders" />
 </p>
+
+> Screenshots are the app running against the live [Storefront Copilot](https://storefront-copilot.vercel.app) backend with the seeded "Aurora Outfitters" demo store.
 
 ## What it does
 
