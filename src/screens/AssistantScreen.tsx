@@ -24,13 +24,16 @@ const AssistantScreen = ({ store }: { store: Store }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const listRef = useRef<FlatList>(null);
 
   const send = async (text: string) => {
     const message = text.trim();
-    if (!message || busy) {
+    // Guard with a ref, not state — rapid taps fire before setBusy commits.
+    if (!message || sending.current) {
       return;
     }
+    sending.current = true;
     setInput("");
     setBusy(true);
 
@@ -66,6 +69,7 @@ const AssistantScreen = ({ store }: { store: Store }) => {
         return next;
       });
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

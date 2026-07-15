@@ -15,6 +15,22 @@ async function bearer(): Promise<string> {
 }
 
 /**
+ * Turn a server/provider error into a short, human message. Upstream (Gemini)
+ * errors arrive as deeply nested JSON blobs; never surface those to a merchant.
+ */
+function friendlyError(raw: string | undefined, status: number): string {
+  const text = raw ?? "";
+  if (/RESOURCE_EXHAUSTED|quota|rate.?limit|\b429\b/i.test(text) || status === 429) {
+    return "The assistant is temporarily rate-limited. Please try again in a moment.";
+  }
+  // A clean, short message from our own API — pass it through.
+  if (text && text.length < 140 && !text.trimStart().startsWith("{")) {
+    return text;
+  }
+  return `Something went wrong (${status}). Please try again.`;
+}
+
+/**
  * JSON request against the Storefront Copilot API using bearer auth
  * (see storefront-copilot src/lib/supabase/server.ts).
  */
@@ -34,7 +50,7 @@ export async function api<T>(
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(
-      (payload as { error?: string }).error ?? `Request failed (${res.status}).`
+      friendlyError((payload as { error?: string }).error, res.status)
     );
   }
   return payload as T;
@@ -62,17 +78,39 @@ export async function streamChat(
   if (!res.ok) {
     const payload = await res.json().catch(() => ({}));
     throw new Error(
-      (payload as { error?: string }).error ?? `Assistant error (${res.status}).`
+      friendlyError((payload as { error?: string }).error, res.status)
     );
   }
 
-  const reader = res.body!.getReader();
+  // The endpoint may send a 200 before generation starts, so if the model
+  // errors mid-stream the error can arrive in the body rather than the
+  // status. Detect an error-shaped first chunk and surface a clean message.
+  const guardFirstChunk = (text: string): string => {
+    const trimmed = text.trimStart();
+    if (trimmed.startsWith("{") && trimmed.includes('"error"')) {
+      throw new Error(friendlyError(trimmed, res.status));
+    }
+    return text;
+  };
+
+  // Native (expo/fetch) exposes a readable stream for token-by-token
+  // rendering. Some environments (notably react-native-web) don't surface
+  // res.body, so fall back to reading the whole response at once.
+  const reader = res.body?.getReader?.();
+  if (!reader) {
+    onChunk(guardFirstChunk(await res.text()));
+    return;
+  }
+
   const decoder = new TextDecoder();
+  let first = true;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) {
       break;
     }
-    onChunk(decoder.decode(value, { stream: true }));
+    const chunk = decoder.decode(value, { stream: true });
+    onChunk(first ? guardFirstChunk(chunk) : chunk);
+    first = false;
   }
 }
